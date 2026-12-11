@@ -22,6 +22,7 @@
 
 #include "itkHighPriorityRealTimeProbesCollector.h"
 #include "PerformanceBenchmarkingUtilities.h"
+#include "TileImage.h"
 #include <fstream>
 #include <cstdlib>
 
@@ -55,14 +56,15 @@ main(int argc, char * argv[])
   if (argc < 6)
   {
     std::cerr << "Usage: " << std::endl;
-    std::cerr << argv[0] << " timingsFile iterations threads input1ImageFile outputImageFile" << std::endl;
+    std::cerr << argv[0] << " timingsFile iterations threads input1ImageFile outputImageFile [tileFactor]" << std::endl;
     return EXIT_FAILURE;
   }
-  const std::string timingsFileName = ReplaceOccurrence(argv[1], "__DATESTAMP__", PerfDateStamp());
-  const int         iterations = std::stoi(argv[2]);
-  int               threads = std::stoi(argv[3]);
-  const char *      inputImage1FileName = argv[4];
-  const char *      outputImageFileName = argv[5];
+  const std::string  timingsFileName = ReplaceOccurrence(argv[1], "__DATESTAMP__", PerfDateStamp());
+  const int          iterations = std::stoi(argv[2]);
+  int                threads = std::stoi(argv[3]);
+  const char *       inputImage1FileName = argv[4];
+  const char *       outputImageFileName = argv[5];
+  const unsigned int tileFactor = argc > 6 ? std::stoi(argv[6]) : 1;
 
   if (threads > 0)
   {
@@ -74,7 +76,7 @@ main(int argc, char * argv[])
 
   using ImageType = itk::Image<PixelType, Dimension>;
 
-  ImageType::Pointer inputImage1 = ReadImage<ImageType>(inputImage1FileName);
+  ImageType::Pointer inputImage1 = TileImage(ReadImage<ImageType>(inputImage1FileName), tileFactor);
 
   using FilterType = itk::AddImageFilter<ImageType, ImageType, ImageType>;
   FilterType::Pointer filter = FilterType::New();
