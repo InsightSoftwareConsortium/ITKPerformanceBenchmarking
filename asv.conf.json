@@ -5,15 +5,17 @@
     "_comment_repo": "'repo' points at the ITK source tree whose commits label the time series. The caller (CI workflow or local smoke test) must create a symlink named 'itk-repo' at the root of this harness pointing to the ITK clone before invoking asv.",
     "repo": "itk-repo",
     "branches": ["origin/main"],
-    "environment_type": "existing",
+    "environment_type": "virtualenv",
     "show_commit_url": "https://github.com/InsightSoftwareConsortium/ITK/commit/",
     "benchmark_dir": "benchmarks",
     "env_dir": ".asv/env",
     "results_dir": ".asv/results",
     "html_dir": ".asv/html",
     "build_command": [],
+    "_comment_install": "Runs per ITK commit; benchmarks then resolve {commit} in ITK_BENCHMARK_BIN and ITK_BENCHMARK_DATA to it.",
     "install_command": [
-        "python -m pip install --no-build-isolation -e python"
+        "in-dir={conf_dir} python -m pip install --no-deps ./python",
+        "python -m itk_perf_shim.record_commit {commit}"
     ],
     "uninstall_command": [
         "return-code=any python -m pip uninstall -y itk_perf_shim"

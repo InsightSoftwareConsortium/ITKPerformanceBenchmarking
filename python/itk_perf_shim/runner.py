@@ -4,6 +4,10 @@ Environment contract (set by the ASV/GHA caller):
   ITK_BENCHMARK_BIN   — dir containing benchmark executables (required)
   ITK_BENCHMARK_DATA  — ExternalData root holding the BRAIN image fixture (required)
   ITK_BENCHMARK_SCRATCH — scratch dir for output images (optional; tempdir otherwise)
+
+"{commit}" in ITK_BENCHMARK_BIN or ITK_BENCHMARK_DATA is replaced by the
+ITK commit that ASV installed into the current environment, so one
+`asv continuous` run can switch between per-commit ITK builds.
 """
 
 from __future__ import annotations
@@ -11,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -21,6 +26,28 @@ class BenchmarkError(RuntimeError):
     pass
 
 
+_COMMIT_FILE = Path(sys.prefix) / "itk-benchmark-commit"
+_measured_seconds = 0.0
+
+
+def record_commit(commit: str) -> None:
+    """Remember which ITK commit the current environment benchmarks."""
+    _COMMIT_FILE.write_text(commit)
+
+
+def measured_seconds() -> float:
+    """ASV timer: cumulative seconds reported by the C++ probes in this process."""
+    return _measured_seconds
+
+
+def _expand_commit(path: str) -> str:
+    if "{commit}" not in path:
+        return path
+    if not _COMMIT_FILE.is_file():
+        raise BenchmarkError(f"{path!r} needs a commit, but none was recorded in {_COMMIT_FILE}")
+    return path.replace("{commit}", _COMMIT_FILE.read_text().strip())
+
+
 def _resolve_env() -> tuple[Path, Path, Path]:
     bin_dir = os.environ.get("ITK_BENCHMARK_BIN")
     data_dir = os.environ.get("ITK_BENCHMARK_DATA")
@@ -29,7 +56,7 @@ def _resolve_env() -> tuple[Path, Path, Path]:
     if not data_dir:
         raise BenchmarkError("ITK_BENCHMARK_DATA not set")
     scratch = os.environ.get("ITK_BENCHMARK_SCRATCH") or tempfile.mkdtemp(prefix="itkperf-")
-    return Path(bin_dir), Path(data_dir), Path(scratch)
+    return Path(_expand_commit(bin_dir)), Path(_expand_commit(data_dir)), Path(scratch)
 
 
 def _find_exe(bin_dir: Path, exe: str) -> Path:
@@ -97,4 +124,23 @@ def run_benchmark(name: str) -> float:
             f"{name} failed (rc={e.returncode}):\nstdout={e.stdout}\nstderr={e.stderr}"
         ) from e
     _ = proc  # stdout contains the human-readable report; we parse the JSON file
-    return _mean_probe_seconds(timings_json)
+    seconds = _mean_probe_seconds(timings_json)
+    global _measured_seconds
+    _measured_seconds += seconds
+    return seconds
+
+
+class ProbeTimedSuite:
+    """Base for ASV suites whose `time_*` methods call `run_benchmark`.
+
+    ASV times each sample with `measured_seconds`, so samples are the C++
+    probe means rather than wall time including process start and image I/O.
+    Each sample is one benchmark process; `rounds` are interleaved across
+    commits by `asv continuous`.
+    """
+
+    timer = staticmethod(measured_seconds)
+    number = 1
+    repeat = 2
+    rounds = 3
+    warmup_time = 0.0

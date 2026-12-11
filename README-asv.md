@@ -6,17 +6,19 @@ performance-regression detection on ITK pull requests.
 
 ## Design
 
-- **The C++ benchmarks remain canonical.** ASV does not recompile ITK
-  and does not interpret benchmark results numerically.
-- **`environment_type: "existing"`** keeps ASV out of the ITK build
-  loop. The CI workflow (see `ITK/.github/workflows/perf-benchmark.yml`)
-  configures and builds ITK + `ITKPerformanceBenchmarking` twice
-  (merge-base, PR HEAD), then invokes `asv run` against each build.
-- **`track_*` not `time_*`.** The timing source of truth is
-  `HighPriorityRealTimeProbesCollector` inside the C++ subprocess.
-  The Python shim reads the jsonxx output and returns mean probe
-  seconds. ASV's built-in timing would include subprocess spawn
-  overhead, which we want to exclude.
+- **The C++ benchmarks remain canonical.** ASV does not compile ITK.
+  The CI workflow (see `ITK/.github/workflows/perf-benchmark.yml`)
+  builds ITK + `ITKPerformanceBenchmarking` once per commit (merge-base,
+  PR HEAD), into directories named by commit SHA.
+- **`asv continuous` interleaves the commits.** ASV's `install_command`
+  records the ITK commit in its virtualenv, and the shim replaces
+  `{commit}` in `ITK_BENCHMARK_BIN` / `ITK_BENCHMARK_DATA` with it, so
+  rounds alternate between the two builds and runner drift affects both.
+- **Samples are C++ probe times.** The `time_*` suites use
+  `measured_seconds` as ASV's `timer`, so each sample is the mean of
+  `HighPriorityRealTimeProbesCollector` probes in one benchmark process,
+  excluding process start and image I/O. ASV computes its statistics
+  and significance test from these samples.
 
 ## Environment contract
 
@@ -24,19 +26,21 @@ The shim needs three env vars:
 
 | Var | Purpose |
 |-----|---------|
-| `ITK_BENCHMARK_BIN` | Dir containing `MedianBenchmark`, `GradientMagnitudeBenchmark`, etc. |
-| `ITK_BENCHMARK_DATA` | ExternalData root with `OAS1_0001_MR1_mpr-1_anon.nrrd` fixture |
+| `ITK_BENCHMARK_BIN` | Dir containing `MedianBenchmark`, `GradientMagnitudeBenchmark`, etc.; may contain `{commit}` |
+| `ITK_BENCHMARK_DATA` | ExternalData dir with the `brainweb165a10f17*.mha` fixtures; may contain `{commit}` |
 | `ITK_BENCHMARK_SCRATCH` | Optional scratch dir for per-run output images |
 
 ## Local smoke test
 
 ```sh
 # 1. Build ITK with Module_PerformanceBenchmarking=ON and BUILD_EXAMPLES=ON,
-#    then build the 5 benchmark targets (full ITK build is not needed):
-cmake -S /path/to/ITK -B /path/to/ITK-build -GNinja -DCMAKE_BUILD_TYPE=Release \
+#    into a directory named by its commit, then build the benchmark
+#    targets listed in ITK/.github/workflows/perf-benchmark.yml:
+ITK_SHA=$(git -C /path/to/ITK rev-parse HEAD)
+cmake -S /path/to/ITK -B /path/to/ITK-build-$ITK_SHA -GNinja -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_TESTING=ON -DBUILD_EXAMPLES=ON -DBUILD_SHARED_LIBS=OFF \
     -DModule_PerformanceBenchmarking=ON
-cmake --build /path/to/ITK-build --target \
+cmake --build /path/to/ITK-build-$ITK_SHA --target \
     MedianBenchmark BinaryAddBenchmark GradientMagnitudeBenchmark \
     CopyIterationBenchmark VectorIterationBenchmark \
     ITKBenchmarksData
@@ -45,41 +49,33 @@ cmake --build /path/to/ITK-build --target \
 cd /path/to/ITKPerformanceBenchmarking
 ln -sfn /path/to/ITK itk-repo
 
-# 3. Install asv + the shim into a Python environment:
+# 3. Install asv (it installs the shim into its own virtualenv):
 python -m venv .venv && . .venv/bin/activate
-pip install "asv>=0.6,<0.7"
-pip install -e python
+pip install "asv>=0.6,<0.7" virtualenv
 
 # 4. Point the shim at the build + data:
-export ITK_BENCHMARK_BIN=/path/to/ITK-build/bin
-export ITK_BENCHMARK_DATA=/path/to/ITK-build/ExternalData/Modules/Remote/PerformanceBenchmarking/examples/Data/Input
+export ITK_BENCHMARK_BIN='/path/to/ITK-build-{commit}/bin'
+export ITK_BENCHMARK_DATA='/path/to/ITK-build-{commit}/ExternalData/Modules/Remote/PerformanceBenchmarking/examples/Data/Input'
 export ITK_BENCHMARK_SCRATCH=/tmp/itkperf
 
 # 5. Register the machine (first run only):
 asv machine --yes --machine $(hostname -s)
 
-# 6. Run labelled with the current ITK SHA (environment_type: existing
-#    does not accept range specs — --set-commit-hash does the labelling):
-ITK_SHA=$(cd itk-repo && git rev-parse HEAD)
-asv run --machine $(hostname -s) --set-commit-hash "$ITK_SHA" --python=same
+# 6. Run the benchmarks for that commit:
+asv run --machine $(hostname -s) "$ITK_SHA^!"
 ```
 
 ## PR comparison pattern (for CI)
 
 ```sh
-# Assumes ITK-base-build and ITK-head-build already exist, and the
-# itk-repo symlink points at the ITK clone.
+# Assumes ITK-build-$BASE_SHA and ITK-build-$HEAD_SHA already exist,
+# ITK_BENCHMARK_* are set as above, and itk-repo points at the ITK clone.
 BASE_SHA=$(cd itk-repo && git merge-base origin/main HEAD)
 HEAD_SHA=$(cd itk-repo && git rev-parse HEAD)
 
-ITK_BENCHMARK_BIN=/path/to/ITK-base-build/bin \
-    asv run --machine $HOST --set-commit-hash "$BASE_SHA" --python=same
-
-ITK_BENCHMARK_BIN=/path/to/ITK-head-build/bin \
-    asv run --machine $HOST --set-commit-hash "$HEAD_SHA" --python=same
-
-asv compare "$BASE_SHA" "$HEAD_SHA" --factor=1.10 --split
-asv publish
+# Exits nonzero when a benchmark regressed beyond --factor.
+asv continuous --interleave-rounds --factor=1.10 --machine $HOST "$BASE_SHA" "$HEAD_SHA"
+asv compare --factor=1.10 --machine $HOST "$BASE_SHA" "$HEAD_SHA"
 ```
 
 ## Status

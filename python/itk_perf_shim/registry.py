@@ -57,7 +57,7 @@ BENCHMARKS = {
             "{timings_json}", "{iterations}", "-1",
             "{brain}", "{output_dir}/GradientMagnitudeBenchmark.mha",
         ],
-        "iterations": 5,
+        "iterations": 3,
     },
     "filtering.median": {
         "exe": "MedianBenchmark",
@@ -65,7 +65,7 @@ BENCHMARKS = {
             "{timings_json}", "{iterations}", "-1",
             "{brain}", "{output_dir}/MedianBenchmark.mha",
         ],
-        "iterations": 3,
+        "iterations": 1,
     },
     "filtering.min_max_curvature_flow": {
         "exe": "MinMaxCurvatureFlowBenchmark",
@@ -73,7 +73,7 @@ BENCHMARKS = {
             "{timings_json}", "{iterations}", "-1",
             "{brain}", "{output_dir}/MinMaxCurvatureFlowBenchmark.mha",
         ],
-        "iterations": 3,
+        "iterations": 1,
     },
     "segmentation.region_growing": {
         "exe": "RegionGrowingBenchmark",
@@ -81,7 +81,7 @@ BENCHMARKS = {
             "{timings_json}", "{iterations}", "-1",
             "{brain}", "{output_dir}/RegionGrowingBenchmark.mha",
         ],
-        "iterations": 3,
+        "iterations": 1,
     },
     "segmentation.watershed": {
         "exe": "WatershedBenchmark",
@@ -89,7 +89,7 @@ BENCHMARKS = {
             "{timings_json}", "{iterations}", "-1",
             "{brain_x45}", "{output_dir}/WatershedBenchmark.mha",
         ],
-        "iterations": 3,
+        "iterations": 1,
     },
     "segmentation.morphological_watershed": {
         "exe": "MorphologicalWatershedBenchmark",
@@ -97,7 +97,7 @@ BENCHMARKS = {
             "{timings_json}", "{iterations}",
             "{brain_x45}", "{output_dir}/MorphologicalWatershedBenchmark.mha",
         ],
-        "iterations": 3,
+        "iterations": 1,
     },
     "segmentation.level_set": {
         "exe": "LevelSetBenchmark",
@@ -105,6 +105,6 @@ BENCHMARKS = {
             "{timings_json}", "{iterations}", "-1",
             "{brain_x60}", "{output_dir}/LevelSetBenchmark.mha",
         ],
-        "iterations": 3,
+        "iterations": 1,
     },
 }
