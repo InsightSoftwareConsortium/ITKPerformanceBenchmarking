@@ -8,6 +8,7 @@ find_package(ITK REQUIRED
     ITKSmoothing
     ITKImageGradient
     ITKCurvatureFlow
+    ITKImageGrid
   )
 include(${ITK_USE_FILE})
 

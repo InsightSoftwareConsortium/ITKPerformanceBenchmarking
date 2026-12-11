@@ -11,6 +11,10 @@ Templates use str.format substitution:
   {brain_x60}     — brainweb165a10f17extract60i50z.mha
   {output_dir}    — scratch dir for benchmark output images
 
+The image size of the iteration benchmarks and the tile factor of the
+Add benchmarks keep each timed iteration well above timer resolution
+and scheduler noise.
+
 Scope notes:
   - MorphologicalWatershedBenchmark's CLI omits the threads argument
     (see its argv parsing).
@@ -23,19 +27,19 @@ Scope notes:
 BENCHMARKS = {
     "core.copy_iteration": {
         "exe": "CopyIterationBenchmark",
-        "args": ["{timings_json}", "{iterations}", "128"],
-        "iterations": 25,
+        "args": ["{timings_json}", "{iterations}", "192"],
+        "iterations": 3,
     },
     "core.vector_iteration": {
         "exe": "VectorIterationBenchmark",
-        "args": ["{timings_json}", "{iterations}", "128"],
-        "iterations": 50,
+        "args": ["{timings_json}", "{iterations}", "192"],
+        "iterations": 3,
     },
     "filtering.binary_add": {
         "exe": "BinaryAddBenchmark",
         "args": [
             "{timings_json}", "{iterations}", "1",
-            "{brain}", "{brain}", "{output_dir}/BinaryAddBenchmark.mha",
+            "{brain}", "{brain}", "{output_dir}/BinaryAddBenchmark.mha", "2",
         ],
         "iterations": 10,
     },
@@ -43,7 +47,7 @@ BENCHMARKS = {
         "exe": "UnaryAddBenchmark",
         "args": [
             "{timings_json}", "{iterations}", "1",
-            "{brain}", "{output_dir}/UnaryAddBenchmark.mha",
+            "{brain}", "{output_dir}/UnaryAddBenchmark.mha", "2",
         ],
         "iterations": 10,
     },
