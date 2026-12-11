@@ -47,7 +47,6 @@ ExternalData_Add_Test(ITKBenchmarksData
     50
     1
     ${BRAIN_IMAGE}
-    ${BRAIN_IMAGE}
     ${TEST_OUTPUT_DIR}/UnaryAddBenchmark.mha
   )
 set_property(TEST UnaryAddBenchmark APPEND PROPERTY LABELS Filtering)
