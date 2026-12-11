@@ -1,30 +1,19 @@
 """ASV benchmarks for ITK Segmentation-group filters."""
 
-from itk_perf_shim import run_benchmark
+from itk_perf_shim import ProbeTimedSuite, run_benchmark
 
 
-class SegmentationSuite:
+class SegmentationSuite(ProbeTimedSuite):
     timeout = 1200.0
-    unit = "seconds"
-    number = 1
-    repeat = 1
 
-    def track_region_growing(self):
-        return run_benchmark("segmentation.region_growing")
+    def time_region_growing(self):
+        run_benchmark("segmentation.region_growing")
 
-    track_region_growing.unit = "seconds"
+    def time_watershed(self):
+        run_benchmark("segmentation.watershed")
 
-    def track_watershed(self):
-        return run_benchmark("segmentation.watershed")
+    def time_morphological_watershed(self):
+        run_benchmark("segmentation.morphological_watershed")
 
-    track_watershed.unit = "seconds"
-
-    def track_morphological_watershed(self):
-        return run_benchmark("segmentation.morphological_watershed")
-
-    track_morphological_watershed.unit = "seconds"
-
-    def track_level_set(self):
-        return run_benchmark("segmentation.level_set")
-
-    track_level_set.unit = "seconds"
+    def time_level_set(self):
+        run_benchmark("segmentation.level_set")

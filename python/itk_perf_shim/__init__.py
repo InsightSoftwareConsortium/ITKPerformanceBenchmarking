@@ -1,3 +1,3 @@
-from .runner import run_benchmark, BenchmarkError
+from .runner import BenchmarkError, ProbeTimedSuite, measured_seconds, run_benchmark
 
-__all__ = ["run_benchmark", "BenchmarkError"]
+__all__ = ["BenchmarkError", "ProbeTimedSuite", "measured_seconds", "run_benchmark"]
